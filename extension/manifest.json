@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Double Watch",
+  "version": "1.1.0",
+  "description": "Watch two Twitch channels in one tab. Search for streamers, mix the audio and resize the streams and chats.",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Double Watch",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" },
+    "default_popup": "popup.html"
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.twitch.tv/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.twitch.tv/directory?double-watch=1"],
+      "run_at": "document_start",
+      "css": ["viewer.css", "mixer.css", "search.css"],
+      "js": ["channels.js", "search.js", "audio.js", "mixer.js", "viewer.js"]
+    }
+  ]
+}
