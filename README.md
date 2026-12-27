@@ -69,7 +69,7 @@ npm test
 
 The [tests](tests/viewer.test.mjs) use a disposable profile with simulated Twitch and 7TV responses. Set `BROWSER_PATH` to test an installed Brave, Chrome or Edge executable. Run `npm run icons` to regenerate the PNG icons from the vector mark.
 
-To make a ZIP from the current commit, run `git archive --format=zip --output=Double-Watch.zip HEAD:extension`. Compare the extracted files with the matching tag's `extension/` directory. ZIP timestamps can differ.
+To make a ZIP from the current commit, run `git -c core.autocrlf=false archive --format=zip --output=Double-Watch.zip HEAD:extension`. The flag preserves file contents on Windows without changing your Git configuration. Compare the extracted files with the matching tag's `extension/` directory. ZIP timestamps can differ.
 
 [Report an issue](https://github.com/liammon13/double-watch/issues/new) with your browser, extension version and steps to reproduce it. Remove personal details before attaching screenshots.
 
