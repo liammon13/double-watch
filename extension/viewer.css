@@ -25,6 +25,8 @@ html[data-double-watch] {
     background: var(--nav);
   }
   h1 { margin: 0; font-size: 18px; letter-spacing: -.5px; gap: 9px; }
+  .actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
+  #workspace { display: flex; flex: 1 0 auto; min-width: 0; }
   #mark { width: 29px; height: 29px; stroke: none; }
   svg {
     display: block;
@@ -63,9 +65,36 @@ html[data-double-watch] {
   .layout { padding: 3px; border-radius: 9px; background: var(--bg); gap: 3px; }
   .layout [aria-pressed=true] { color: var(--mint); background: oklch(29% .035 175); }
   #fullscreen { justify-self: end; }
+  #exit-split {
+    color: var(--ink);
+    border: 1px solid oklch(38% .017 285);
+    border-radius: 8px;
+    height: 33px;
+    white-space: nowrap;
+  }
+  #exit-split svg { width: 16px; }
+  #exit-options {
+    position: fixed;
+    inset: 52px 14px auto auto;
+    margin: 0;
+    border: 1px solid oklch(37% .017 285);
+    border-radius: 12px;
+    padding: 14px 8px 8px;
+    background: oklch(23% .012 285);
+    color: var(--ink);
+    width: min(295px, 94vw);
+    box-shadow: 0 10px 32px rgb(0 0 0 / .45);
+  }
+  #exit-options h2 { font-size: 15px; margin: 0 10px; }
+  #exit-options p { font-size: 13px; color: var(--muted); margin: 3px 10px 9px; }
+  #exit-options a { padding: 8px 10px; border-radius: 7px; color: inherit; text-decoration: none; gap: 11px; }
+  #exit-options a:is(:hover, :focus-visible) { background: var(--hover); color: var(--accent); }
+  #exit-options .dw-avatar { outline: 1.5px solid var(--accent); outline-offset: 1px; width: 28px; height: 28px; }
+  #exit-options a svg { margin-left: auto; }
   #equal { min-width: 66px; font-variant-numeric: tabular-nums; }
   main {
     display: flex;
+    min-width: 400px;
     flex: 1;
     --media-min: 342px;
     --search-min: 0px;
@@ -138,9 +167,22 @@ html[data-double-watch] {
   @media (max-width: 719px) {
     main.stack:has(.chat) { --media-min: 564px; }
   }
-  @media (max-width: 870px) {
+  @media (max-width: 980px) {
     header span { display: none; }
+    header { grid-template-columns: auto 1fr auto; }
+    .tools { justify-self: center; }
+  }
+  @media (max-width: 870px) {
+    #workspace { flex-direction: column; }
+    #favorites { order: -1; }
+    .actions { gap: 0; }
     header, .tools { gap: 3px; }
     header { padding: 0 8px; }
+  }
+  @media (max-width: 480px) {
+    header button { padding: 0 6px; }
+    #exit-split { margin-left: 3px; }
+    #exit-split svg { display: none; }
+    #equal { min-width: 58px; }
   }
 }

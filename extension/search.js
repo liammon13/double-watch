@@ -26,6 +26,7 @@
   const pictures = new Map();
   const results = new Map();
   let lastPair = [];
+  let favorites = [];
   let online = false;
   let nextId = 0;
   // Results take up space in the form. Keep buttons still between pointerdown
@@ -35,14 +36,16 @@
   for (const event of ["pointerup", "pointercancel"]) {
     window.addEventListener(event, () => { pressed = false; }, true);
   }
-  const ready = chrome.storage.local.get({ online: true, pair: [] }).then(saved => {
+  const ready = chrome.storage.local.get({ online: true, pair: [], favorites: [] }).then(saved => {
     online = saved.online;
     lastPair = saved.pair;
+    favorites = saved.favorites;
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.online) online = changes.online.newValue !== false;
     if (changes.pair) lastPair = changes.pair.newValue || [];
+    if (changes.favorites) favorites = changes.favorites.newValue || [];
   });
 
   function photo(src) {
@@ -144,7 +147,7 @@
     input.setAttribute("aria-autocomplete", "list");
     input.setAttribute("aria-expanded", "false");
     input.setAttribute("aria-controls", list.id);
-    (input.closest(".field") ? input : input.form).after(list);
+    (input.closest(".entry") || input.form).after(list);
 
     let active = -1;
     let items = [];
@@ -177,7 +180,7 @@
       const current = items[active]?.login;
       const other = exclude();
       const names = new Map();
-      for (const login of [...lastPair, ...popular]) {
+      for (const login of [...favorites, ...lastPair, ...popular]) {
         if (login.startsWith(query)) names.set(login, {login, name: login});
       }
       for (const item of remote) names.set(item.login, item);
@@ -191,7 +194,7 @@
         const label = document.createElement("strong");
         label.textContent = item.name;
         const hint = document.createElement("span");
-        hint.textContent = lastPair.includes(item.login) ? "Recent" : "↵";
+        hint.textContent = favorites.includes(item.login) ? "Favorite" : lastPair.includes(item.login) ? "Recent" : "↵";
         row.append(avatar(item.login, item.src), label, hint);
         row.onmousedown = e => e.preventDefault();
         row.onclick = () => choose(i);

@@ -21,6 +21,7 @@
         <symbol id="message" viewBox="0 0 24 24"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><path d="M8 9h8m-8 4h5"/></symbol>
         <symbol id="edit" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></symbol>
         <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+        <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-13 5 5-5 5m5-5H9"/></symbol>
         <symbol id="retry" viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0 0 6m0-12v6h-6"/></symbol>
         <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
         <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
@@ -48,19 +49,35 @@
             <svg aria-hidden="true"><use href="#exchange"/></svg><span>Swap</span>
           </button>
         </div>
-        <button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">
-          <svg aria-hidden="true"><use href="#expand"/></svg>
-        </button>
+        <div class="actions">
+          <button id="favorites-toggle">Favorites</button>
+          <button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">
+            <svg aria-hidden="true"><use href="#expand"/></svg>
+          </button>
+          <button id="exit-split" popovertarget="exit-options" title="Choose one stream to keep watching on Twitch">
+            <svg aria-hidden="true"><use href="#leave"/></svg>Exit split
+          </button>
+        </div>
       </header>
+      <div id="exit-options" popover aria-labelledby="exit-label">
+        <h2 id="exit-label">Keep watching on Twitch</h2>
+        <p>Choose one channel to open in this tab.</p>
+        <a rel="noreferrer"><strong></strong><svg aria-hidden="true"><use href="#leave"/></svg></a>
+        <a rel="noreferrer"><strong></strong><svg aria-hidden="true"><use href="#leave"/></svg></a>
+      </div>
+      <div id="workspace">
       <main>
         <div id="mixer" role="group" aria-label="Stream audio">
           <div id="divider" tabindex="0" role="separator" aria-label="Resize streams"></div>
         </div>
       </main>
+      <aside id="favorites" aria-label="Favorite channels" hidden></aside>
+      </div>
       <template>
         <section>
           <div class="channel">
             <a target="_blank" rel="noopener noreferrer"><span class="portrait"></span><strong></strong><svg aria-hidden="true"><use href="#external"/></svg></a>
+            <button type="button" class="favorite-star"></button>
             <button class="edit" title="Change channel" aria-label="Change channel"><svg aria-hidden="true"><use href="#edit"/></svg></button>
             <button class="reload" title="Reload player" aria-label="Reload player"><svg aria-hidden="true"><use href="#retry"/></svg></button>
             <button class="chat-toggle"><svg aria-hidden="true"><use href="#message"/></svg>Chat</button>
@@ -82,6 +99,18 @@
 
   const main = $("main");
   const divider = $("#divider");
+  const exitOptions = $("#exit-options");
+  // Use visual order here, even after swapping or replacing a player.
+  exitOptions.onbeforetoggle = event => {
+    if (event.newState !== "open") return;
+    exitOptions.querySelectorAll("a").forEach((link, i) => {
+      link.href = "https://www.twitch.tv/" + pair[i];
+      link.querySelector("strong").textContent = pair[i];
+      link.style.setProperty("--accent", panels[i].id === "stream-0" ? "var(--mint)" : "var(--lilac)");
+      link.querySelector(".dw-avatar")?.remove();
+      link.prepend(DoubleWatch.avatar(pair[i]));
+    });
+  };
   const storage = chrome.storage.local;
   const panels = pair.map((_, i) => {
     const panel = $("template").content.firstElementChild.cloneNode(true);
@@ -94,6 +123,14 @@
     chats: [false, false], chatSizes: [{}, {}]
   };
   const mixer = DoubleWatch.createMixer($("#mixer"), panels);
+  const favorites = DoubleWatch.favorites({
+    pair: () => pair,
+    choose: (i, name) => {
+      const updated = [...pair];
+      updated[i] = name;
+      setPair(updated);
+    }
+  });
 
   function frame(name, chat) {
     const iframe = document.createElement("iframe");
@@ -151,12 +188,14 @@
   }
 
   function save() {
+    favorites.sync();
     document.title = pair.join(" + ") + " | Double Watch";
     if (location.href !== viewerURL(pair)) history.replaceState(null, "", viewerURL(pair));
     storage.set({ ...settings, pair });
   }
 
   function setPair(names) {
+    if (exitOptions.matches(":popover-open")) exitOptions.hidePopover();
     // Reorder with CSS. Removing and reinserting an iframe would restart playback.
     if (names[0] === pair[1] || names[1] === pair[0]) {
       pair.reverse();
@@ -181,6 +220,7 @@
     const form = panel.querySelector("form");
     const input = form.querySelector("input");
     const index = () => panels.indexOf(panel);
+    favorites.star(panel.querySelector(".favorite-star"), () => pair[index()]);
     const search = DoubleWatch.search(input, {
       exclude: () => pair[1 - index()],
       pick: () => form.requestSubmit()
@@ -256,7 +296,7 @@
   // resizes even if one of the players temporarily hits Twitch's minimum size.
   let stacked, available, minimum;
   function resize() {
-    const narrow = root.clientWidth < 846;
+    const narrow = main.clientWidth < 846;
     stacked = settings.layout === "stack" || narrow;
     main.classList.toggle("stack", stacked);
     mixer.arrange(panels[0], stacked);

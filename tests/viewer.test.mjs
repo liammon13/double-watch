@@ -102,11 +102,11 @@ async function setup(t) {
   return { context, page, openPopup, players, searches };
 }
 
+const player = (viewer, name) => viewer.locator(`iframe[src*="channel=${name}"]`);
+const loaded = frame => frame.contentFrame().getByText("Mock Twitch").waitFor();
+
 test("Double Watch on simulated Twitch pages", async t => {
   const { context, page, openPopup, players, searches } = await setup(t);
-  const player = (viewer, name) => viewer.locator(`iframe[src*="channel=${name}"]`);
-  const loaded = frame => frame.contentFrame().getByText("Mock Twitch").waitFor();
-
   await t.test("ordinary Browse and invalid viewer links stay untouched", async () => {
     for (const url of [directory + "?double-watch=1#alpha/bad!", directory]) {
       await page.goto(url);
@@ -133,7 +133,21 @@ test("Double Watch on simulated Twitch pages", async t => {
     await input.press("Enter");
     assert.equal(await input.inputValue(), "plumotter");
     assert.ok(await list.isHidden());
+    await popup.locator(".field:has(#second) .dw-avatar img").waitFor();
     assert.equal(context.pages().length, 2);
+  });
+  await t.test("a full list of suggestions fits the toolbar popup", async () => {
+    const width = await popup.locator("body").evaluate(body => body.offsetWidth);
+    await popup.setViewportSize({ width, height: 600 });
+    await popup.fill("#second", "s");
+    const results = popup.getByRole("listbox");
+    await results.getByRole("option").nth(3).waitFor();
+    const height = await popup.locator("body").evaluate(body => body.scrollHeight);
+    assert.ok(height <= 600, `Popup is ${height}px tall`);
+    for (const element of [popup.locator("body"), results]) {
+      assert.ok(await element.evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    await popup.press("#second", "Escape");
   });
   await t.test("foreign links and duplicate channels are rejected", async () => {
     for (const invalid of ["https://example.org/beta", directory, "@ALPHA"]) {
@@ -355,5 +369,205 @@ test("Double Watch on simulated Twitch pages", async t => {
     const reopened = await openPopup(page);
     assert.equal(await reopened.isChecked("#online"), false);
     await reopened.close();
+  });
+});
+
+test("leaving split view keeps the saved pair", async t => {
+  const { context, page, openPopup, players } = await setup(t);
+  async function openPair() {
+    await page.goto(viewerUrl, { waitUntil: "commit" });
+    await Promise.all([loaded(player(page, "alpha")), loaded(player(page, "beta"))]);
+  }
+  async function checkExit(login, saved) {
+    await page.waitForURL(twitch + "/" + login);
+    assert.equal(await page.locator("iframe").count(), 0);
+    assert.equal(context.pages().length, 1);
+    const pop = await openPopup();
+    assert.equal(await pop.inputValue("#first"), login);
+    assert.equal(await pop.inputValue("#second"), saved.find(name => name !== login));
+    assert.deepEqual(await pop.evaluate(async () => (await chrome.storage.local.get("pair")).pair), saved);
+    // On a normal Twitch channel, a single field must still be rejected.
+    await pop.fill("#second", "");
+    await pop.press("#second", "Enter");
+    await pop.locator('#second[aria-invalid="true"]').waitFor();
+    assert.equal(page.url(), twitch + "/" + login);
+    await pop.close();
+  }
+
+  await t.test("Exit split follows visual order and Escape leaves both players running", async () => {
+    await openPair();
+    const frames = page.frames().filter(f => f.url().startsWith("https://player.twitch.tv/"));
+    const menu = page.locator("#exit-options:popover-open");
+    const links = menu.locator("a");
+    async function showChoices(names) {
+      await page.click("#exit-split");
+      await menu.waitFor();
+      assert.deepEqual(await links.evaluateAll(items => items.map(a => a.href)), names.map(name => twitch + "/" + name));
+      for (const [i, name] of names.entries()) assert.match(await links.nth(i).innerText(), new RegExp(name, "i"));
+    }
+    await showChoices(["alpha", "beta"]);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(page.url(), viewerUrl);
+    await page.click("#swap");
+    await page.setViewportSize({ width: 400, height: 900 });
+    await page.locator("#side:disabled").waitFor({ state: "attached" });
+    assert.ok(await page.locator("header").evaluate(header =>
+      header.scrollWidth <= header.clientWidth && header.getBoundingClientRect().right <= innerWidth));
+    assert.ok((await player(page, "beta").boundingBox()).y < (await player(page, "alpha").boundingBox()).y);
+    await showChoices(["beta", "alpha"]);
+    assert.ok(frames.every(frame => !frame.isDetached()));
+    assert.equal(players.length, 2);
+    await links.last().click();
+    await checkExit("alpha", ["beta", "alpha"]);
+  });
+
+  for (const [slot, keep] of [["first", "beta"], ["second", "alpha"]]) {
+    await t.test(`clearing the ${slot} field offers single-channel playback only inside a viewer`, async () => {
+      await openPair();
+      const pop = await openPopup();
+      await pop.fill("#" + slot, "bad!name");
+      await pop.press("#" + slot, "Enter");
+      await pop.locator(`#${slot}[aria-invalid="true"]`).waitFor();
+      assert.equal(page.url(), viewerUrl);
+      await pop.click(`.field:has(#${slot}) .clear-channel`);
+      const button = pop.getByRole("button", { name: "Watch " + keep + " only", exact: true });
+      await Promise.all([pop.waitForEvent("close"), button.click()]);
+      await checkExit(keep, ["alpha", "beta"]);
+    });
+  }
+});
+
+test("favorites in a fresh browser profile", async t => {
+  const { context, page, openPopup, players } = await setup(t);
+  const checks = [];
+  const statusURL = "https://api.ivr.fi/v2/twitch/user?*";
+  await context.route(statusURL, route => {
+    const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const names = new URL(route.request().url()).searchParams.get("login").split(",");
+    checks.push(...names);
+    const json = names.filter(name => name !== "unknown").map(login => ({
+      login, displayName: login, logo: avatar,
+      stream: login === "alpha" ? { type: "live", game: { displayName: "World of Warcraft" }, viewersCount: 1234 } : null
+    }));
+    return route.fulfill({ headers, json });
+  });
+  const row = (surface, login) => surface.locator(`#favorites .favorite-row[data-login="${login}"]`);
+  async function assign(surface, login, slot) {
+    if (!await surface.isVisible("#favorites")) await surface.click("#favorites-toggle");
+    await row(surface, login).locator(`.assign[data-slot="${slot}"]`).click();
+  }
+  await page.goto(directory);
+
+  await t.test("both popup stars recognize the same channel without a live lookup", async () => {
+    const pop = await openPopup();
+    const stars = pop.locator(".field .favorite-star");
+    await pop.fill("#first", twitch + "/Alpha");
+    await stars.first().click();
+    await pop.fill("#second", "@ALPHA");
+    await pop.locator('.field:has(#second) .favorite-star[aria-pressed="true"]').waitFor();
+    for (const login of ["beta", "unknown"]) {
+      await pop.fill("#second", login);
+      await stars.last().click();
+      await pop.locator('.field:has(#second) .favorite-star[aria-pressed="true"]').waitFor();
+    }
+    assert.deepEqual(checks, []);
+    await pop.close();
+  });
+
+  const popup = await openPopup();
+  await t.test("reopening favorites distinguishes live, offline and unlisted channels", async () => {
+    await popup.click("#favorites-toggle");
+    assert.ok(await popup.isChecked("#live-details"));
+    await row(popup, "alpha").getByText(/World of Warcraft/).waitFor();
+    const rows = popup.locator("#favorites .favorite-row");
+    assert.equal(await rows.count(), 3);
+    assert.equal(await rows.first().getAttribute("data-login"), "alpha");
+    assert.deepEqual(checks.toSorted(), ["alpha", "beta", "unknown"]);
+    assert.match(await row(popup, "alpha").innerText(), /1[,\s]?234|1\.2k/i);
+    assert.match(await row(popup, "beta").innerText(), /offline/i);
+    assert.match(await row(popup, "unknown").innerText(), /unavailable/i);
+  });
+
+  await t.test("a failed refresh never labels a channel offline and a retry recovers", async () => {
+    await context.route(statusURL, route => route.abort(), { times: 1 });
+    await popup.click(".fav-refresh");
+    await row(popup, "alpha").getByText(/unavailable/i).waitFor();
+    assert.match(await row(popup, "beta").innerText(), /unavailable/i);
+    await popup.click(".fav-refresh");
+    await row(popup, "alpha").getByText(/World of Warcraft/).waitFor();
+  });
+
+  await t.test("assigning favorites in the popup fills each slot without submitting", async () => {
+    await assign(popup, "alpha", 0);
+    assert.ok(await row(popup, "alpha").locator('.assign[data-slot="1"]').isDisabled());
+    await assign(popup, "beta", 1);
+    if (await popup.isVisible("#favorites")) await popup.click("#favorites-toggle");
+    assert.equal(await popup.inputValue("#first"), "alpha");
+    assert.equal(await popup.inputValue("#second"), "beta");
+    assert.equal(players.length, 0);
+  });
+
+  const created = context.waitForEvent("page");
+  await submitAndClose(popup, "#second");
+  const viewer = await created;
+  await Promise.all([loaded(player(viewer, "alpha")), loaded(player(viewer, "beta"))]);
+  await t.test("viewer stars persist and an assignment replaces only the selected stream", async () => {
+    const beta = viewer.getByRole("region", { name: "beta" });
+    await beta.locator('.favorite-star[aria-pressed="true"]').click();
+    await beta.locator('.favorite-star[aria-pressed="false"]').waitFor();
+    await viewer.click("#favorites-toggle");
+    await row(viewer, "alpha").getByText(/World of Warcraft/).waitFor();
+    assert.equal(await row(viewer, "beta").count(), 0);
+    await assign(viewer, "unknown", 1);
+    await loaded(player(viewer, "unknown"));
+    assert.ok(viewer.url().endsWith("#alpha/unknown"));
+    assert.equal(players.length, 3);
+  });
+
+  await t.test("row removal and disabling live checks both survive reopening", async () => {
+    const pop = await openPopup(viewer);
+    await pop.click("#favorites-toggle");
+    await row(pop, "alpha").getByText(/World of Warcraft/).waitFor();
+    assert.equal(await row(pop, "beta").count(), 0);
+    await pop.uncheck("#live-details");
+    await row(pop, "unknown").locator(".favorite-star").click();
+    await row(pop, "unknown").waitFor({ state: "detached" });
+    await pop.close();
+    const before = checks.length;
+    const reopened = await openPopup(viewer);
+    await reopened.click("#favorites-toggle");
+    await row(reopened, "alpha").waitFor();
+    assert.equal(await reopened.isChecked("#live-details"), false);
+    assert.equal(await reopened.locator(".favorite-row").count(), 1);
+    assert.equal(checks.length, before);
+    await reopened.close();
+  });
+
+  await t.test("swap and clear keep the active channel, saved profiles and stars in sync", async () => {
+    await page.goto(twitch + "/gamma");
+    const pop = await openPopup();
+    const first = pop.locator(".field:has(#first)");
+    const second = pop.locator(".field:has(#second)");
+    const values = () => pop.locator("#first, #second").evaluateAll(fields => fields.map(field => field.value));
+    const stars = () => pop.locator(".field .favorite-star").evaluateAll(buttons => buttons.map(b => b.ariaPressed));
+    assert.deepEqual(await values(), ["gamma", "alpha"]);
+    await first.locator(".dw-avatar img").waitFor();
+    await second.locator(".dw-avatar img").waitFor();
+    assert.deepEqual(await stars(), ["false", "true"]);
+    await pop.click("#swap-fields");
+    assert.deepEqual(await values(), ["alpha", "gamma"]);
+    assert.deepEqual(await stars(), ["true", "false"]);
+    await first.locator(".clear-channel").click();
+    assert.deepEqual(await values(), ["", "gamma"]);
+    assert.ok(await pop.locator("#first:focus").count());
+    assert.equal(await first.locator(".dw-avatar img").count(), 0);
+    assert.ok(await first.locator(".favorite-star").isDisabled());
+    await assign(pop, "alpha", 0);
+    await pop.click("#favorites-toggle");
+    await first.locator(".dw-avatar img").waitFor();
+    assert.deepEqual(await values(), ["alpha", "gamma"]);
+    assert.deepEqual(await stars(), ["true", "false"]);
   });
 });

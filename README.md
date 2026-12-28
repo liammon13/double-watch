@@ -1,6 +1,6 @@
 # <img src="extension/icons/48.png" width="36" alt=""> Double Watch
 
-Watch two Twitch streams in one browser tab. Drag the divider to give one player more room, mix their audio separately and open either chat. Available as an unpacked extension for Brave, Chrome and Edge on desktop.
+Watch two Twitch streams in one browser tab. See which favorites are live, pick a channel for each player, and adjust both volumes from the center strip. Available as an unpacked extension for Brave, Chrome and Edge on desktop.
 
 **[Download Double Watch](https://github.com/liammon13/double-watch/releases/latest/download/Double-Watch.zip)** · [Release notes and checksum](https://github.com/liammon13/double-watch/releases/latest) · [Permissions and privacy](PRIVACY.md) · [Browse the extension source](extension/)
 
@@ -15,21 +15,44 @@ Watch two Twitch streams in one browser tab. Drag the divider to give one player
 3. Choose **Load unpacked** and select the folder containing `manifest.json`. If you downloaded the source code, select the [extension](extension/) subfolder.
 4. Pin **Double Watch** from the extensions menu and look for the mint and purple play buttons.
 
-**Updating an existing install** — Replace the files in the same folder, click **Reload** on the extensions page and refresh the viewer tab. GitHub installs require manual updates.
+**Updating an existing install** — Extract the new ZIP into the same folder, click **Reload** on the extensions page and refresh open Double Watch tabs. The popup footer should show **v1.2.0**. GitHub installs require manual updates.
 
-## Find a streamer
+## Pick your streams
 
-<img src="docs/search.png" alt="Channel search with profile pictures, 7TV preference and layout controls" align="right" width="286">
+<p>
+  <img src="docs/picker.png" alt="Two selected channels with avatars, stars, clear buttons and swap" width="31%" align="top">
+  <img src="docs/search.png" alt="Searching for a second streamer with picture suggestions" width="31%" align="top">
+  <img src="docs/favorites.png" alt="Favorite channels sorted with live games and viewer counts first" width="31%" align="top">
+</p>
 
-Open Double Watch and type a channel name, `@username` or a Twitch channel link. Choose a suggestion with the mouse or use the arrow keys and Enter. Press Esc to dismiss the list. Choose a layout and select **Watch both**.
+1. Type a channel name, `@username` or a Twitch channel link. Choose a suggestion with the mouse or use the arrow keys and Enter. Press Esc to dismiss the list. You can always type a full username even when there’s no suggestion.
+2. Choose **Side by side** or **Stacked**. Player 1 goes on the left or top, player 2 goes on the right or bottom. **Swap** exchanges their positions. The **×** clears one field.
+3. Select **Watch both**. Both players start muted. Click a profile picture in the center strip to hear just that channel, or raise both sliders to mix the sound.
 
 Starting on a Twitch channel fills in that channel and reuses the tab so a third copy won't keep playing. From other pages, Double Watch opens a new tab.
 
-**Search 7TV as I type** is on by default. Once you type two characters, Double Watch can send the partial username to 7TV to find more channels. Turn this off in the popup for local matching in both the popup and the viewer. Twitch can still receive requests for profile pictures. See [what gets sent](PRIVACY.md).
+## Go back to one stream
 
-Suggestions include your last pair, a built-in selection of channels and matches linked to Twitch in 7TV's directory. The list is incomplete. You can always type the full username and press Enter without selecting a suggestion.
+<img src="docs/exit.png" alt="Exit split menu with a choice of two channels" width="365">
 
-<br clear="right">
+Click **Exit split** in the top right and choose the streamer to keep watching. Both embedded players close and the selected channel opens on Twitch in the same tab. Press **Esc** to close the menu and keep both streams playing.
+
+You can also open the extension while watching two streams, clear one field with **×**, then click **Watch [name] only**. Your last pair and layout stay saved for next time.
+
+## Favorites and live status
+
+Click the **star** next to a search field or above a player to save that streamer. Open **Favorites** in the popup or the viewer to see live channels first, with their current game or category and approximate viewer count. Click a filled star to remove it. Favorites stay in this browser profile and are independent of Twitch follows.
+
+Choose **1** or **2** next to a favorite. In the popup this fills the channel field. In the viewer it immediately changes that player while the other one keeps playing. Use the circular arrow in Favorites to refresh the list. A failed lookup shows **Status unavailable**.
+
+### Online preferences
+
+Both switches start on. No additional browser permissions are needed for favorites.
+
+- **Search with 7TV** sends partial usernames to 7TV for suggestions after two characters. Turn it off to match only your favorites, last pair and a built-in list.
+- **Live details via IVR** checks saved usernames with IVR when you open Favorites, then every 90 seconds while the list stays visible. To skip all live lookups, turn this off in Favorites before saving your first channel.
+
+Twitch can still receive requests for profile pictures with both switches off. See [permissions and privacy](PRIVACY.md) for details.
 
 ## Listen and adjust
 
@@ -67,10 +90,10 @@ npx playwright install --no-shell chromium
 npm test
 ```
 
-The [tests](tests/viewer.test.mjs) use a disposable profile with simulated Twitch and 7TV responses. Set `BROWSER_PATH` to test an installed Brave, Chrome or Edge executable. Run `npm run icons` to regenerate the PNG icons from the vector mark.
+The [tests](tests/viewer.test.mjs) use a disposable profile with simulated Twitch, 7TV and IVR responses. Set `BROWSER_PATH` to test an installed Brave, Chrome or Edge executable. Run `npm run icons` to regenerate the PNG icons from the vector mark.
 
 To make a ZIP from the current commit, run `git -c core.autocrlf=false archive --format=zip --output=Double-Watch.zip HEAD:extension`. The flag preserves file contents on Windows without changing your Git configuration. Compare the extracted files with the matching tag's `extension/` directory. ZIP timestamps can differ.
 
 [Report an issue](https://github.com/liammon13/double-watch/issues/new) with your browser, extension version and steps to reproduce it. Remove personal details before attaching screenshots.
 
-Double Watch is independent of Twitch and 7TV.
+Double Watch is independent of Twitch, 7TV and IVR.
