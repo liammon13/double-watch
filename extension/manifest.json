@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Double Watch",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Watch two Twitch streams in one tab. Save favorite channels, see who's live, mix audio and resize both players and chats.",
   "icons": {
     "16": "icons/16.png",

@@ -15,7 +15,7 @@ Watch two Twitch streams in one browser tab. See which favorites are live, pick 
 3. Choose **Load unpacked** and select the folder containing `manifest.json`. If you downloaded the source code, select the [extension](extension/) subfolder.
 4. Pin **Double Watch** from the extensions menu and look for the mint and purple play buttons.
 
-**Updating an existing install** — Extract the new ZIP into the same folder, click **Reload** on the extensions page and refresh open Double Watch tabs. The popup footer should show **v1.2.0**. GitHub installs require manual updates.
+**Updating an existing install** — Extract the new ZIP into the same folder, click **Reload** on the extensions page and refresh open Double Watch tabs. The popup footer should show **v1.3.0**. GitHub installs require manual updates.
 
 ## Pick your streams
 
@@ -27,7 +27,7 @@ Watch two Twitch streams in one browser tab. See which favorites are live, pick 
 
 1. Type a channel name, `@username` or a Twitch channel link. Choose a suggestion with the mouse or use the arrow keys and Enter. Press Esc to dismiss the list. You can always type a full username even when there’s no suggestion.
 2. Choose **Side by side** or **Stacked**. Player 1 goes on the left or top, player 2 goes on the right or bottom. **Swap** exchanges their positions. The **×** clears one field.
-3. Select **Watch both**. Both players start muted. Click a profile picture in the center strip to hear just that channel, or raise both sliders to mix the sound.
+3. Select **Watch both**. The first stream uses its saved volume and mute setting. The second starts muted. Click a profile picture in the center strip to hear just that channel, or raise both sliders to mix the sound.
 
 Starting on a Twitch channel fills in that channel and reuses the tab so a third copy won't keep playing. From other pages, Double Watch opens a new tab.
 
@@ -56,7 +56,11 @@ Twitch can still receive requests for profile pictures with both switches off. S
 
 ## Listen and adjust
 
-Both streams start muted. Match the picture on the center strip to the channel above the video.
+Double Watch remembers each streamer's last nonzero volume and whether you muted them. Use the center strip or Twitch's player controls. Hover over a muted speaker in the strip to see the level it will restore.
+
+- **Player 1** is the left or top stream. On a fresh start or refresh it uses that channel's saved settings. For a new channel, Double Watch checks Twitch's usual volume and mute settings in this browser. If Twitch has no saved volume, it uses your last main volume or 25% on first use.
+- **Player 2** always starts muted, even if you listened to both streams last time. Click its speaker to bring back its own volume. Starting in this slot leaves the streamer's saved preference intact.
+- **Swap** moves the playing streams with their sound. After a refresh, the new first channel gets priority. If you already have the second stream playing aloud and replace the first, the incoming stream stays quiet.
 
 | To do this | Use this control |
 | --- | --- |
@@ -74,7 +78,7 @@ The viewer remembers the last pair, layout, split sizes and chat preferences on 
 
 ## Playback tips
 
-- If autoplay is blocked, click Play in each video. Hover over the video for Twitch’s own sound, quality and fullscreen controls. If the center controls remain disabled, use Twitch's controls and try the reload button.
+- If autoplay is blocked, click Play in each video. If your browser blocks sound, click the speaker in the center strip. Hover over the video for Twitch’s own sound, quality and fullscreen controls. If the center controls remain disabled, use Twitch's controls and try the reload button.
 - Twitch requires [at least 400 × 300 pixels per player](https://dev.twitch.tv/docs/embed/video-and-clips/). Narrow windows stack automatically. Small windows may need scrolling. Try fullscreen or hide a chat for more room.
 - Twitch handles offline channels, ads, consent prompts, login and playback restrictions. Two streams use more bandwidth, so try lowering quality on one if playback stutters.
 

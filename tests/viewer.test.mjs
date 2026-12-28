@@ -15,7 +15,8 @@ const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 // updates so tests exercise the extension's message listener in both directions.
 function mockPlayer() {
   const namespace = "twitch-embed-player-proxy";
-  const params = { volume: 0.5, muted: true };
+  const params = { playback: "Idle", volume: 1, muted: false };
+  window.mockAudio = params;
   window.commands = [];
   window.nativeChange = change => {
     Object.assign(params, change);
@@ -26,7 +27,10 @@ function mockPlayer() {
     window.commands.push([data.eventName, data.params]);
     window.nativeChange({ [data.eventName === 10 ? "muted" : "volume"]: data.params });
   };
+  // The actual embed reports placeholder audio before its ready/playing states.
   window.nativeChange();
+  window.nativeChange({ playback: "Ready", volume: 0.5, muted: true });
+  window.nativeChange({ playback: "Playing" });
 }
 
 // Chrome can close a successful popup on keydown before Playwright sends keyup.
@@ -184,6 +188,8 @@ test("Double Watch on simulated Twitch pages", async t => {
       assert.deepEqual(await stream.evaluate(() => window.commands.splice(0)), expected);
     }
 
+    await expectCommands(first, [11, 0.25], [10, false]);
+    assert.deepEqual(await second.evaluate(() => window.commands), []);
     await range.fill("48");
     await expectCommands(first, [11, 0.48], [10, false]);
     await range.fill("0");
@@ -369,6 +375,155 @@ test("Double Watch on simulated Twitch pages", async t => {
     const reopened = await openPopup(page);
     assert.equal(await reopened.isChecked("#online"), false);
     await reopened.close();
+  });
+});
+
+test("per-channel volume and mute preferences in a fresh profile", async t => {
+  const { page, players, openPopup } = await setup(t);
+  const volume = name => page.getByRole("slider", { name: "Volume for " + name, exact: true });
+  const stream = name => page.frames().find(frame => frame.url().includes("channel=" + name));
+  async function check(name, level) {
+    await loaded(player(page, name));
+    const text = level ? level + "%" : "Muted";
+    await volume(name).and(page.locator(`input:enabled[aria-valuetext="${text}"]`)).waitFor();
+    assert.equal(await volume(name).inputValue(), String(level));
+    // Check the receiving player too. An optimistic slider update alone isn't playback.
+    await stream(name).waitForFunction(value => {
+      const { volume, muted } = window.mockAudio;
+      return value ? !muted && volume === value / 100 : muted;
+    }, level);
+  }
+  async function refresh(alpha, beta) {
+    await page.reload({ waitUntil: "commit" });
+    await Promise.all([check("alpha", alpha), check("beta", beta)]);
+  }
+  async function toggle(name, level) {
+    const action = level ? "Unmute " : "Mute ";
+    await page.getByRole("button", { name: action + name, exact: true }).click();
+    await check(name, level);
+  }
+
+  await page.goto(viewerUrl, { waitUntil: "commit" });
+  await t.test("each slider remembers its own level but only the first starts audible", async () => {
+    await Promise.all([check("alpha", 25), check("beta", 0)]);
+    await volume("alpha").fill("27");
+    await check("alpha", 27);
+    await volume("beta").fill("64");
+    await check("beta", 64);
+    await refresh(27, 0);
+    await toggle("beta", 64);
+  });
+
+  await t.test("a deliberate mute survives a reload without losing the previous level", async () => {
+    await toggle("alpha", 0);
+    await refresh(0, 0);
+    await toggle("alpha", 27);
+  });
+
+  await t.test("a forced secondary mute does not overwrite that channel's preference", async () => {
+    const before = players.length;
+    await page.click("#swap");
+    assert.ok(page.url().endsWith("#beta/alpha"));
+    await Promise.all([check("alpha", 27), check("beta", 0)]);
+    assert.equal(players.length, before);
+    await refresh(0, 64);
+    await toggle("alpha", 27);
+  });
+
+  await t.test("native Twitch volume and mute changes follow the channel through swaps and reloads", async () => {
+    await stream("beta").evaluate(() => window.nativeChange({ volume: 0.81, muted: false }));
+    await check("beta", 81);
+    await stream("alpha").evaluate(() => window.nativeChange({ volume: 0.39, muted: false }));
+    await check("alpha", 39);
+    await page.click("#swap");
+    await refresh(39, 0);
+    await toggle("beta", 81);
+    await stream("alpha").evaluate(() => window.nativeChange({ muted: true }));
+    await check("alpha", 0);
+    await refresh(0, 0);
+    await toggle("alpha", 39);
+  });
+
+  await t.test("replacing the secondary starts it muted and restores the correct level on demand", async () => {
+    const before = players.length;
+    for (const [name, level] of [["delta", 50], ["beta", 81]]) {
+      const pop = await openPopup();
+      await pop.fill("#second", name);
+      await submitAndClose(pop, "#second");
+      await check(name, 0);
+      await toggle(name, level);
+      await check("alpha", 39);
+    }
+    assert.equal(players.length, before + 2);
+  });
+
+  await t.test("starting from a normal channel tab uses its existing per-channel preference", async () => {
+    await page.goto(twitch + "/beta");
+    const pop = await openPopup();
+    assert.equal(await pop.inputValue("#first"), "beta");
+    assert.equal(await pop.inputValue("#second"), "alpha");
+    await submitAndClose(pop, "#second");
+    await Promise.all([check("beta", 81), check("alpha", 0)]);
+    await toggle("alpha", 39);
+  });
+
+  await t.test("a player retry cannot add a second audible channel or erase a saved level", async () => {
+    const old = stream("beta");
+    await page.getByRole("region", { name: "beta" }).locator(".reload").click();
+    await check("beta", 0);
+    await check("alpha", 39);
+    assert.ok(old.isDetached());
+    assert.equal(await stream("beta").evaluate(() =>
+      window.commands.some(([id, value]) => id === 10 && !value)), false);
+    await refresh(0, 81);
+  });
+
+  await t.test("listening to just one stream temporarily leaves the main preference intact", async () => {
+    await page.getByRole("button", { name: "Listen only to alpha" }).click();
+    await Promise.all([check("beta", 0), check("alpha", 39)]);
+    await refresh(0, 81);
+    await volume("beta").fill("0");
+    await check("beta", 0);
+    await refresh(0, 0);
+    await toggle("beta", 81);
+  });
+
+  await t.test("new channels honor Twitch's volume and mute defaults without modifying either", async () => {
+    for (const [name, level, muted] of [["epsilon", 21, true], ["omega", 63, false]]) {
+      await page.goto(twitch + "/" + name);
+      const defaults = { volume: String(level / 100), "video-muted": JSON.stringify({ default: muted }) };
+      await page.evaluate(values => {
+        for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
+      }, defaults);
+      const pop = await openPopup();
+      await pop.fill("#second", "alpha");
+      await submitAndClose(pop, "#second");
+      await Promise.all([check(name, muted ? 0 : level), check("alpha", 0)]);
+      if (muted) await toggle(name, level);
+      const secondary = stream("alpha");
+      await secondary.waitForFunction(() => window.mockAudio.muted && window.mockAudio.volume === 0.39);
+      assert.equal(await secondary.evaluate(() => window.commands.some(([id, value]) => id === 10 && !value)), false);
+      assert.deepEqual(await page.evaluate(() => ({
+        volume: localStorage.getItem("volume"), "video-muted": localStorage.getItem("video-muted")
+      })), defaults);
+    }
+  });
+
+  await t.test("a zero Twitch volume stays silent and an unset volume uses the last main level", async () => {
+    await page.evaluate(() => {
+      localStorage.setItem("volume", "0");
+      localStorage.removeItem("video-muted");
+    });
+    await page.goto(twitch + "/quiet");
+    await page.goto(directory + "?double-watch=1#quiet/alpha", { waitUntil: "commit" });
+    await check("quiet", 0);
+    await toggle("quiet", 10);
+    await volume("quiet").fill("23");
+    await check("quiet", 23);
+    await page.evaluate(() => localStorage.removeItem("volume"));
+    await page.goto(twitch + "/newchannel");
+    await page.goto(directory + "?double-watch=1#newchannel/alpha", { waitUntil: "commit" });
+    await Promise.all([check("newchannel", 23), check("alpha", 0)]);
   });
 });
 

@@ -30,34 +30,28 @@ DoubleWatch.createMixer = (mixer, panels) => {
       mute.setAttribute("aria-label", mute.title);
       strip.classList.toggle("silent", silent);
     }
-    function render(state) {
+    function render(state, savedLevel) {
       track.state = state;
       solo.disabled = mute.disabled = range.disabled = !state;
       const silent = !state || state.muted || !state.level;
       if (!range.matches(":active") || !state) paint(silent ? 0 : state.level, silent);
+      if (silent && savedLevel) mute.title = "Unmute " + track.name + " at " + savedLevel + "%";
       if (!state) {
         level.textContent = "–";
         mute.title = range.title = "Audio unavailable. Use the Twitch player.";
       }
-    }
-    function unmute() {
-      if (track.state?.level) track.audio.setMuted(false);
-      else track.audio.setLevel(50);
     }
     range.oninput = () => {
       const value = range.valueAsNumber;
       paint(value, value === 0);
       track.audio.setLevel(value);
     };
-    mute.onclick = () => {
-      if (track.state.muted || !track.state.level) unmute();
-      else track.audio.setMuted(true);
-    };
+    mute.onclick = () => track.audio.setMuted(!track.state.muted && track.state.level > 0);
     solo.onclick = () => {
       for (const other of tracks.values()) {
-        if (other !== track) other.audio.setMuted(true);
+        if (other !== track) other.audio.setMuted(true, { temporary: true });
       }
-      unmute();
+      track.audio.setMuted(false);
     };
     track.render = render;
   }
@@ -71,7 +65,14 @@ DoubleWatch.createMixer = (mixer, panels) => {
       track.solo.setAttribute("aria-label", track.solo.title);
       track.strip.setAttribute("aria-label", name + " audio");
       track.range.setAttribute("aria-label", "Volume for " + name);
-      track.audio = DoubleWatch.connectAudio(panel.querySelector(".player"), track.render);
+      track.audio = DoubleWatch.channelAudio(panel.querySelector(".player"), {
+        name, render: track.render,
+        isFirst: () => panel === panels[0],
+        canStart: () => {
+          const other = tracks.get(panels[1]).state;
+          return !other || other.muted || !other.level;
+        }
+      });
     },
     arrange(first, stacked) {
       for (const [panel, track] of tracks) {

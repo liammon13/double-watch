@@ -141,7 +141,6 @@
       iframe.src = `https://www.twitch.tv/embed/${name}/chat?parent=${parent}&darkpopout`;
     } else {
       iframe.allow = "autoplay; fullscreen; picture-in-picture";
-      iframe.allowFullscreen = true;
       iframe.src = `https://player.twitch.tv/?channel=${name}&parent=${parent}&autoplay=true&muted=true`;
     }
     return iframe;
