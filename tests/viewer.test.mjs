@@ -214,7 +214,7 @@ test("Double Watch on simulated Twitch pages", async t => {
     });
     assert.equal(await range.inputValue(), "73");
     await viewer.click("#swap");
-    assert.ok((await strips.last().boundingBox()).y < (await strips.first().boundingBox()).y);
+    assert.ok((await strips.last().boundingBox()).x < (await strips.first().boundingBox()).x);
     await range.fill("32");
     await expectCommands(first, [11, 0.32], [10, false]);
     assert.deepEqual(await second.evaluate(() => window.commands), []);
@@ -378,15 +378,125 @@ test("Double Watch on simulated Twitch pages", async t => {
   });
 });
 
+test("twin faders can collapse and reopen without interrupting playback", async t => {
+  const { page, players } = await setup(t);
+  const toggle = page.locator("header #mixer-toggle");
+  const divider = page.getByRole("separator", { name: "Resize streams" });
+  const fader = name => page.getByRole("slider", { name: "Volume for " + name });
+  const alpha = player(page, "alpha"), beta = player(page, "beta");
+  await page.goto(viewerUrl, { waitUntil: "commit" });
+  await Promise.all([loaded(alpha), loaded(beta)]);
+  await page.locator('#mixer input[aria-valuetext="25%"]').waitFor();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  const left = await fader("alpha").boundingBox(), right = await fader("beta").boundingBox();
+  const grip = await divider.boundingBox();
+  assert.ok(left.height > left.width && left.y === right.y);
+  assert.ok(left.x + left.width <= grip.x && grip.x + grip.width <= right.x);
+  assert.equal(await fader("alpha").getAttribute("aria-orientation"), "vertical");
+
+  const frames = page.frames().filter(f => f.url().startsWith("https://player.twitch.tv/"));
+  assert.equal(frames.length, 2);
+  const playback = () => Promise.all(frames.map(f => f.evaluate(() => [window.mockAudio, window.commands])));
+  const before = await playback();
+  const width = (await alpha.boundingBox()).width;
+  await toggle.press("Enter");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator("#mixer .strip:visible").count(), 0);
+  assert.equal(await page.locator("#mixer .strip").getByRole("slider").count(), 0);
+  assert.equal(await page.locator("#mixer .strip").getByRole("button").count(), 0);
+  assert.equal((await divider.boundingBox()).width, 16);
+  assert.ok((await alpha.boundingBox()).width > width && (await beta.boundingBox()).width > width);
+  await divider.press("ArrowRight");
+  assert.ok((await alpha.boundingBox()).width > (await beta.boundingBox()).width);
+  await divider.press("Enter");
+  await page.click("#swap");
+  await toggle.click();
+  assert.ok((await fader("beta").boundingBox()).x < (await fader("alpha").boundingBox()).x);
+  assert.equal(await fader("alpha").inputValue(), "25");
+  assert.equal(await page.locator("#mixer .strip.first .level").innerText(), "Muted");
+
+  // Two players fit in this window only when the faders are hidden.
+  await page.setViewportSize({ width: 860, height: 900 });
+  await page.locator("#side:disabled").waitFor();
+  await toggle.click();
+  assert.equal(await page.getAttribute("#side", "aria-pressed"), "true");
+  assert.ok((await alpha.boundingBox()).width >= 400 && (await beta.boundingBox()).width >= 400);
+  await toggle.click();
+  assert.equal(await page.getAttribute("#stack", "aria-pressed"), "true");
+  await page.setViewportSize({ width: 1540, height: 980 });
+  await page.locator("#side:enabled").waitFor();
+  await page.click("#stack");
+  const bar = await fader("alpha").boundingBox();
+  assert.ok(bar.width > bar.height);
+  const height = (await beta.boundingBox()).height;
+  await toggle.click();
+  assert.ok((await beta.boundingBox()).height > height);
+  assert.equal((await divider.boundingBox()).height, 16);
+  await divider.press("ArrowDown");
+  assert.ok((await beta.boundingBox()).height > (await alpha.boundingBox()).height);
+  assert.deepEqual(await playback(), before);
+  assert.equal(players.length, 2);
+
+  await page.reload({ waitUntil: "commit" });
+  await Promise.all([loaded(alpha), loaded(beta)]);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator("#mixer .strip:visible").count(), 0);
+  await page.setViewportSize({ width: 400, height: 900 });
+  // The hidden tracks must keep following the native player controls.
+  const first = page.frames().find(frame => frame.url().includes("channel=beta"));
+  await first.waitForFunction(() => !window.mockAudio.muted);
+  await first.evaluate(() => window.nativeChange({ volume: 0.41 }));
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  await fader("beta").and(page.locator('[aria-valuetext="41%"]')).waitFor();
+  for (const name of ["alpha", "beta"]) {
+    const box = await fader(name).boundingBox();
+    assert.ok(box.width > box.height && box.x >= 0 && box.x + box.width <= 400);
+  }
+  assert.equal(players.length, 4);
+});
+
+test("Mute all works with the faders hidden and restores only the previous mix", async t => {
+  const { page, players } = await setup(t);
+  await page.goto(viewerUrl, { waitUntil: "commit" });
+  await page.locator('#mixer input[aria-valuetext="25%"]').waitFor();
+  await page.locator('#mixer input[aria-valuetext^="Muted"]').waitFor();
+  const sound = (name, level) => page.frames().find(f => f.url().includes("channel=" + name))
+    .waitForFunction(n => n ? !mockAudio.muted && mockAudio.volume === n / 100 : mockAudio.muted, level);
+  const mute = page.getByRole("button", { name: "Mute all", exact: true });
+  const restore = page.getByRole("button", { name: "Restore audio", exact: true });
+  await page.click("#mixer-toggle");
+  await mute.click();
+  await sound("alpha", 0);
+  await page.click("#swap");
+  await restore.click();
+  await Promise.all([sound("alpha", 25), sound("beta", 0)]);
+  await page.click("#mixer-toggle");
+  await page.getByRole("slider", { name: "Volume for beta" }).fill("43");
+  await sound("beta", 43);
+  await mute.click();
+  await Promise.all([sound("alpha", 0), sound("beta", 0)]);
+  await restore.click();
+  await Promise.all([sound("alpha", 25), sound("beta", 43)]);
+  assert.equal(players.length, 2);
+  await mute.click();
+  await restore.waitFor();
+  await page.reload({ waitUntil: "commit" });
+  await Promise.all([loaded(player(page, "beta")), loaded(player(page, "alpha"))]);
+  await Promise.all([sound("beta", 43), sound("alpha", 0)]);
+});
+
 test("per-channel volume and mute preferences in a fresh profile", async t => {
   const { page, players, openPopup } = await setup(t);
   const volume = name => page.getByRole("slider", { name: "Volume for " + name, exact: true });
   const stream = name => page.frames().find(frame => frame.url().includes("channel=" + name));
   async function check(name, level) {
     await loaded(player(page, name));
-    const text = level ? level + "%" : "Muted";
-    await volume(name).and(page.locator(`input:enabled[aria-valuetext="${text}"]`)).waitFor();
-    assert.equal(await volume(name).inputValue(), String(level));
+    const state = level ? `[aria-valuetext="${level}%"]` : '[aria-valuetext^="Muted"]';
+    await volume(name).and(page.locator("input:enabled" + state)).waitFor();
+    const value = await volume(name).inputValue();
+    if (level) assert.equal(value, String(level));
+    else assert.equal(await volume(name).getAttribute("aria-valuetext"), `Muted, saved volume ${value}%`);
     // Check the receiving player too. An optimistic slider update alone isn't playback.
     await stream(name).waitForFunction(value => {
       const { volume, muted } = window.mockAudio;
@@ -411,12 +521,14 @@ test("per-channel volume and mute preferences in a fresh profile", async t => {
     await volume("beta").fill("64");
     await check("beta", 64);
     await refresh(27, 0);
+    assert.equal(await volume("beta").inputValue(), "64");
     await toggle("beta", 64);
   });
 
   await t.test("a deliberate mute survives a reload without losing the previous level", async () => {
     await toggle("alpha", 0);
     await refresh(0, 0);
+    assert.equal(await volume("alpha").inputValue(), "27");
     await toggle("alpha", 27);
   });
 

@@ -4,7 +4,7 @@ Watch two Twitch streams in one browser tab. See which favorites are live, pick 
 
 **[Download Double Watch](https://github.com/liammon13/double-watch/releases/latest/download/Double-Watch.zip)** · [Release notes and checksum](https://github.com/liammon13/double-watch/releases/latest) · [Permissions and privacy](PRIVACY.md) · [Browse the extension source](extension/)
 
-![Side-by-side viewer with separate audio sliders set to 72% and 28%](docs/viewer.png)
+![Side-by-side viewer with twin faders, the first stream at 72% and the second muted](docs/viewer.png)
 
 *These previews show the extension with illustrated sample streams and profiles. The viewer uses Twitch’s embedded players.*
 
@@ -15,7 +15,9 @@ Watch two Twitch streams in one browser tab. See which favorites are live, pick 
 3. Choose **Load unpacked** and select the folder containing `manifest.json`. If you downloaded the source code, select the [extension](extension/) subfolder.
 4. Pin **Double Watch** from the extensions menu and look for the mint and purple play buttons.
 
-**Updating an existing install** — Extract the new ZIP into the same folder, click **Reload** on the extensions page and refresh open Double Watch tabs. The popup footer should show **v1.3.0**. GitHub installs require manual updates.
+### Updating an existing install
+
+Extract the new ZIP into the same folder, click **Reload** on the extensions page and refresh open Double Watch tabs. Check the version in the popup footer. The twin faders are available starting with **v1.4.0**. GitHub installs require manual updates.
 
 ## Pick your streams
 
@@ -56,7 +58,11 @@ Twitch can still receive requests for profile pictures with both switches off. S
 
 ## Listen and adjust
 
-Double Watch remembers each streamer's last nonzero volume and whether you muted them. Use the center strip or Twitch's player controls. Hover over a muted speaker in the strip to see the level it will restore.
+The two faders sit between the streams. Each one shows the channel picture, volume and mute button. In **Stacked** view, the left fader controls the top stream and the right fader controls the bottom stream.
+
+Select **Hide mixer** next to Favorites to give the videos more space. The resize grip stays in place. Select **Show mixer** to bring the faders back. In narrow windows, look for the two-slider icon. The viewer remembers this choice after a refresh.
+
+Double Watch remembers each streamer's last nonzero volume and whether you muted them. A dimmed fader shows the level that unmuting will restore. You can also use Twitch's own controls while the mixer is hidden.
 
 - **Player 1** is the left or top stream. On a fresh start or refresh it uses that channel's saved settings. For a new channel, Double Watch checks Twitch's usual volume and mute settings in this browser. If Twitch has no saved volume, it uses your last main volume or 25% on first use.
 - **Player 2** always starts muted, even if you listened to both streams last time. Click its speaker to bring back its own volume. Starting in this slot leaves the streamer's saved preference intact.
@@ -66,6 +72,7 @@ Double Watch remembers each streamer's last nonzero volume and whether you muted
 | --- | --- |
 | Hear just one stream | Click its picture on the center strip. Click the other picture to switch. |
 | Mix both streams | Raise each slider to the volume you want. Click a speaker to mute or unmute. |
+| Temporarily silence everything | Click **Mute all** in the top bar. **Restore audio** brings back only the channels that were audible. Both actions work with the mixer hidden. |
 | Change the layout | Choose **Side by side** or **Stacked**. Use **Swap** to exchange positions without reloading. |
 | Resize a stream | Drag the center grip between the two volume controls. Click the split percentage to return to equal sizes. |
 | Show one or both chats | Click **Chat** above each player. Drag the grip beside a chat to adjust its size. |

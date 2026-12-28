@@ -1,7 +1,7 @@
 {
   "name": "double-watch",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Browser extension for watching two Twitch streams in one tab",
   "scripts": {
     "test": "node --test tests/viewer.test.mjs",

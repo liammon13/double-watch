@@ -1,57 +1,112 @@
 html[data-double-watch] {
+  #mute-all { white-space: nowrap; }
+  @media (max-width: 1399px) {
+    #mute-all span { display: none; }
+  }
+  #mixer-toggle {
+    height: 33px;
+    min-width: 34px;
+    border-radius: 8px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  #mixer-toggle[aria-expanded=true] svg { color: var(--mint); }
+  #mixer-toggle[aria-expanded=false] { background: var(--hover); }
+  #mixer-toggle:enabled:hover { background: var(--line); }
+  @media (max-width: 430px) {
+    #mixer-toggle { min-width: 30px; }
+    #mute-all, #fullscreen { padding: 0 4px; }
+  }
+  /* The portraits double as solo buttons. Keep a matching marker by each name. */
+  main:not(.mixer-hidden) .portrait {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+  }
+  main:not(.mixer-hidden) .portrait .dw-avatar { display: none; }
   #mixer {
     order: 1;
-    flex: 0 0 46px;
+    flex: 0 0 var(--mixer-width);
     min-width: 0;
+    min-height: 0;
     background: var(--nav);
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: clamp(5px, 2vh, 22px);
     user-select: none;
   }
-  #divider { flex: 0 0 clamp(32px, 8vh, 72px); width: 100%; }
-  #divider::before { height: min(100%, 42px); }
+  #divider {
+    flex: 0 0 16px;
+    align-self: stretch;
+    position: relative;
+    color: var(--muted);
+  }
+  #divider::before {
+    position: absolute;
+    width: 1px;
+    height: calc(100% - 32px);
+    background: var(--line);
+  }
+  #divider::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 18px;
+    background: radial-gradient(circle, currentColor 1.1px, transparent 1.3px) center / 5px 6px var(--nav);
+    border-block: 5px solid var(--nav);
+  }
+  #divider:is(:hover, :focus-visible, :active) { color: var(--mint); }
+  #divider:is(:hover, :focus-visible, :active)::before { background: var(--mint); }
   .strip {
+    --track: oklch(39% .013 280);
+    --fill: var(--accent);
     order: 2;
     display: flex;
+    flex: 1 1 0;
     flex-direction: column;
     align-items: center;
-    gap: 7px;
+    gap: 11px;
+    min-width: 0;
     min-height: 0;
-    padding-block: 4px;
+    height: 100%;
+    justify-content: center;
     color: var(--accent);
+    padding-block: 12px;
   }
   .strip.first { order: 0; }
   .strip button {
     flex: none;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     padding: 0;
+    border-radius: 50%;
     color: var(--accent);
     outline-color: var(--accent);
   }
-  .strip .solo { position: relative; border-radius: 50%; }
   .solo .dw-avatar {
-    width: 26px;
-    height: 26px;
+    width: 25px;
+    height: 25px;
     outline: 1.5px solid var(--accent);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
-  .solo::after {
-    content: "";
-    position: absolute;
-    right: -6px;
-    border-block: 4px solid transparent;
-    border-left: 4px solid var(--accent);
-  }
-  .first .solo::after { left: -6px; right: auto; transform: rotate(180deg); }
   .strip .solo:hover .dw-avatar { outline-width: 3px; }
   .strip .solo:disabled { opacity: .8; }
-  .strip .mute:hover { color: var(--accent); }
-  .strip .level { color: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .strip .mute { background: color-mix(in oklch, var(--accent) 13%, var(--nav)); }
+  .strip .mute:enabled:hover { background: var(--track); }
+  .strip .level {
+    flex: none;
+    width: 40px;
+    text-align: center;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .strip.silent { --fill: color-mix(in oklch, var(--accent) 48%, var(--track)); }
   .strip.silent .level, .strip.silent .mute { color: var(--muted); }
+  .strip.silent .mute { background: var(--hover); }
   .strip input {
     flex: 0 1 auto;
     writing-mode: vertical-lr;
@@ -59,43 +114,48 @@ html[data-double-watch] {
     appearance: none;
     margin: 0;
     padding: 0;
-    inline-size: clamp(62px, 17vh, 176px);
-    block-size: 30px;
-    min-inline-size: 42px;
+    inline-size: clamp(200px, 42vh, 300px);
+    block-size: 34px;
+    min-inline-size: 60px;
     background: transparent;
     outline-color: var(--accent);
-    cursor: pointer;
+    cursor: ns-resize;
     --direction: to top;
   }
   .strip input::-webkit-slider-runnable-track {
-    block-size: 5px;
+    block-size: 7px;
     border-radius: 6px;
-    background: linear-gradient(var(--direction), var(--accent) var(--level), var(--line) var(--level));
+    background: linear-gradient(var(--direction), var(--fill) var(--level), var(--track) var(--level));
   }
   .strip input::-webkit-slider-thumb {
     appearance: none;
-    width: 13px;
-    height: 13px;
-    margin-block-start: -4px;
-    background: var(--accent);
+    width: 14px;
+    height: 14px;
+    margin-block-start: -3.5px;
+    background: var(--fill);
     border-radius: 50%;
   }
-  .strip input:hover::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in oklch, var(--accent) 15%, transparent); }
+  .strip input:enabled:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px color-mix(in oklch, var(--accent) 14%, transparent); }
   .strip input:disabled { opacity: .45; cursor: default; }
-  .stack #mixer, .stack .strip { flex-direction: row; }
-  .stack #mixer { gap: clamp(4px, 2vw, 22px); }
-  .stack #divider { height: 100%; flex-basis: clamp(32px, 7vw, 72px); width: auto; }
-  .stack #divider::before { width: min(100%, 42px); height: 4px; }
-  .stack .strip .level { width: 30px; text-align: center; }
-  .stack .strip input { writing-mode: horizontal-tb; direction: ltr; inline-size: clamp(65px, 16vw, 212px); --direction: to right; }
-  .stack .solo::after { left: auto; right: auto; bottom: -7px; transform: rotate(90deg); }
-  .stack .first .solo::after { bottom: auto; top: -7px; transform: rotate(-90deg); }
-  @media (max-height: 515px) {
-    main:not(.stack) .strip { gap: 4px; }
-    main:not(.stack) .level { display: none; }
-    main:not(.stack) .strip input { inline-size: 57px; }
+
+  .stack #mixer { flex-basis: var(--mixer-height); }
+  .stack #divider { flex-basis: 40px; }
+  .stack #divider::before { width: 100%; height: 1px; }
+  .stack #divider::after { transform: rotate(90deg); }
+  .stack .strip { flex-direction: row; padding: 0 6px; justify-content: flex-start; }
+  .stack .strip.first { justify-content: flex-end; }
+  .stack .strip input {
+    writing-mode: horizontal-tb;
+    direction: ltr;
+    inline-size: clamp(60px, 18vw, 260px);
+    min-inline-size: 36px;
+    --direction: to right;
+    cursor: ew-resize;
   }
-  @media (max-width: 520px) {
+  .mixer-hidden .strip { display: none; }
+  .mixer-hidden #divider { flex: 1; }
+  @media (max-width: 540px) {
+    .stack .strip { gap: 6px; }
     .stack .level { display: none; }
   }
 }

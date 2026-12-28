@@ -16,6 +16,7 @@
         <symbol id="columns" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16"/></symbol>
         <symbol id="rows" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 12h20"/></symbol>
         <symbol id="exchange" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+        <symbol id="faders" viewBox="0 0 24 24"><path d="M7 3v3m0 5v10M17 3v10m0 5v3"/><circle cx="7" cy="8.5" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/></symbol>
         <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
         <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
         <symbol id="message" viewBox="0 0 24 24"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><path d="M8 9h8m-8 4h5"/></symbol>
@@ -50,6 +51,12 @@
           </button>
         </div>
         <div class="actions">
+          <button id="mute-all" disabled aria-label="Mute all">
+            <svg aria-hidden="true"><use href="#silent"/></svg><span>Mute all</span>
+          </button>
+          <button id="mixer-toggle" aria-controls="fader-0 fader-1" aria-expanded="true" disabled>
+            <svg aria-hidden="true"><use href="#faders"/></svg><span>Hide mixer</span>
+          </button>
           <button id="favorites-toggle">Favorites</button>
           <button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">
             <svg aria-hidden="true"><use href="#expand"/></svg>
@@ -122,7 +129,23 @@
     layout: "side", side: 0.5, stack: 0.5,
     chats: [false, false], chatSizes: [{}, {}]
   };
-  const mixer = DoubleWatch.createMixer($("#mixer"), panels);
+  const rail = $("#mixer");
+  const mixer = DoubleWatch.createMixer(rail, panels, $("#mute-all"));
+  const mixerToggle = $("#mixer-toggle");
+  function showMixer(visible) {
+    main.classList.toggle("mixer-hidden", !visible);
+    mixerToggle.setAttribute("aria-expanded", visible);
+    mixerToggle.title = visible ? "Hide mixer" : "Show mixer";
+    mixerToggle.setAttribute("aria-label", mixerToggle.title);
+    mixerToggle.querySelector("span").textContent = mixerToggle.title;
+  }
+  mixerToggle.onclick = () => {
+    const visible = main.classList.contains("mixer-hidden");
+    showMixer(visible);
+    resize();
+    // A resize or swap in another viewer should not overwrite this preference.
+    storage.set({ mixerVisible: visible });
+  };
   const favorites = DoubleWatch.favorites({
     pair: () => pair,
     choose: (i, name) => {
@@ -295,7 +318,8 @@
   // resizes even if one of the players temporarily hits Twitch's minimum size.
   let stacked, available, minimum;
   function resize() {
-    const narrow = main.clientWidth < 846;
+    const sideWidth = parseFloat(getComputedStyle(main).getPropertyValue("--mixer-width"));
+    const narrow = main.clientWidth < 2 * 400 + sideWidth;
     stacked = settings.layout === "stack" || narrow;
     main.classList.toggle("stack", stacked);
     mixer.arrange(panels[0], stacked);
@@ -305,7 +329,7 @@
     $("#stack").setAttribute("aria-pressed", stacked);
     divider.setAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
     divider.setAttribute("aria-controls", panels[0].id);
-    available = stacked ? main.clientHeight - $("#mixer").offsetHeight : main.clientWidth - $("#mixer").offsetWidth;
+    available = stacked ? main.clientHeight - rail.offsetHeight : main.clientWidth - rail.offsetWidth;
     minimum = stacked ? parseFloat(getComputedStyle(panels[0]).minHeight) : 400;
     draw();
   }
@@ -394,8 +418,10 @@
     full.querySelector("use").setAttribute("href", active ? "#shrink" : "#expand");
   };
 
-  storage.get(settings).then(saved => {
+  storage.get({ ...settings, mixerVisible: true }).then(({ mixerVisible, ...saved }) => {
     Object.assign(settings, saved);
+    showMixer(mixerVisible);
+    mixerToggle.disabled = false;
     for (let i = 0; i < 2; i++) {
       panels[i].classList.toggle("first", i === 0);
       load(i);

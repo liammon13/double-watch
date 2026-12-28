@@ -100,11 +100,14 @@ html[data-double-watch] {
     --search-min: 0px;
     --panel-min: calc(var(--media-min) + var(--search-min));
     min-height: var(--panel-min);
-    --first: calc(50% - 23px);
+    --mixer-width: 102px;
+    --mixer-height: 58px;
+    --first: calc((100% - var(--mixer-width)) / 2);
   }
+  main.mixer-hidden { --mixer-width: 16px; --mixer-height: 16px; }
   main:has(.dw-results:not([hidden])) { --search-min: 143px; }
   main:not(.stack):has(.chat) { --media-min: 564px; }
-  main.stack { flex-direction: column; min-height: calc(2 * var(--panel-min) + 46px); }
+  main.stack { flex-direction: column; min-height: calc(2 * var(--panel-min) + var(--mixer-height)); }
   section {
     --accent: var(--mint);
     min-width: 400px;
@@ -167,10 +170,15 @@ html[data-double-watch] {
   @media (max-width: 719px) {
     main.stack:has(.chat) { --media-min: 564px; }
   }
-  @media (max-width: 980px) {
-    header span { display: none; }
+  @media (max-width: 1160px) {
     header { grid-template-columns: auto 1fr auto; }
     .tools { justify-self: center; }
+  }
+  @media (max-width: 980px) {
+    header span { display: none; }
+  }
+  @media (min-width: 600px) and (max-width: 980px) {
+    .actions span { display: inline; }
   }
   @media (max-width: 870px) {
     #workspace { flex-direction: column; }

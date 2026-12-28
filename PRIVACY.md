@@ -1,6 +1,6 @@
 # Permissions and privacy
 
-Double Watch 1.3.0 saves favorites and settings in your browser profile. Starring a channel does not follow it on Twitch. The extension has no developer-operated server, analytics, telemetry or advertising code.
+Double Watch 1.4.0 saves favorites and settings in your browser profile. Starring a channel does not follow it on Twitch. The extension has no developer-operated server, analytics, telemetry or advertising code.
 
 ## Control online lookups
 
@@ -15,7 +15,7 @@ Both settings start on. To prevent the first IVR lookup, open **Favorites** whil
 
 ## What stays in your browser
 
-Double Watch uses [local extension storage](https://developer.chrome.com/docs/extensions/reference/api/storage) for the last channel pair, favorite usernames, layout, divider positions, chat visibility and sizes, and the two lookup settings. These settings are shared across Double Watch tabs in the same profile. The extension does not sync them across devices.
+Double Watch uses [local extension storage](https://developer.chrome.com/docs/extensions/reference/api/storage) for the last channel pair, favorite usernames, layout, divider positions, mixer visibility, chat visibility and sizes, and the two lookup settings. These settings are shared across Double Watch tabs in the same profile. The extension does not sync them across devices.
 
 The [audio controls](extension/audio.js) also save the last main volume and the last nonzero volume and mute choice for each channel you adjust. These entries include the channel login and are independent of favorites. When the main channel has no saved preference, the viewer reads Twitch's `volume` and `video-muted` settings from the site's local storage. Double Watch does not write to either Twitch setting. It does not send audio preferences to 7TV or IVR.
 
